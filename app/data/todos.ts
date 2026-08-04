@@ -31,6 +31,7 @@ export interface TodoRecord {
   progress: number;
   status: Status;
   subTasks?: SubTask[];
+  archivedAt?: number;
 }
 
 export interface MonthlyFocus {

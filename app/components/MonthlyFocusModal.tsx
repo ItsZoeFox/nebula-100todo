@@ -18,7 +18,7 @@ export default function MonthlyFocusModal({ onClose }: { onClose: () => void }) 
     if (monthlyFocus) { setThemeCat(monthlyFocus.themeCat); setGoalIds(monthlyFocus.goalIds); }
   }, [monthlyFocus]);
 
-  const catTodos = todos.filter((t) => t.cat === themeCat && t.status !== "done");
+  const catTodos = todos.filter((t) => !t.archivedAt && t.cat === themeCat && t.status !== "done");
   const color = getCatColor(themeCat);
 
   function toggleGoal(id: number) {

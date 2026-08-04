@@ -5,6 +5,7 @@ import {
   TODOS, DEFAULT_CATEGORIES, TODO_CAT_MIGRATION,
   Category, Status, TabId, TodoRecord, LogEntry, CategoryDef, MonthlyFocus, SubTask,
 } from "@/app/data/todos";
+import { parseBackup, TodoStateData } from "@/app/lib/backup";
 
 let _nextTodoId = 1000;
 function genId() { return `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`; }
@@ -17,8 +18,9 @@ function statusFromProgress(p: number): Status {
 const today = () => new Date().toDateString();
 
 function pickDailyId(todos: TodoRecord[], exclude?: number): number {
-  const incomplete = todos.filter((t) => t.status !== "done" && t.id !== exclude);
-  if (!incomplete.length) return todos[0]?.id ?? 1;
+  const active = todos.filter((t) => !t.archivedAt);
+  const incomplete = active.filter((t) => t.status !== "done" && t.id !== exclude);
+  if (!incomplete.length) return active[0]?.id ?? 1;
   const day = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000);
   return incomplete[day % incomplete.length].id;
 }
@@ -42,6 +44,8 @@ interface Store {
   addTodo: (title: string, cat: Category, progress: number) => void;
   editTodo: (id: number, updates: Partial<Pick<TodoRecord, "title" | "cat" | "progress" | "status">>) => void;
   deleteTodo: (id: number) => void;
+  archiveTodo: (id: number) => void;
+  restoreTodo: (id: number) => void;
   setStatus: (id: number, status: Status) => void;
   setProgress: (id: number, progress: number) => void;
 
@@ -62,6 +66,9 @@ interface Store {
 
   // Monthly focus
   setMonthlyFocus: (focus: MonthlyFocus | null) => void;
+
+  // Backup and restore
+  restoreBackup: (data: unknown) => boolean;
 
   // Cloud sync
   syncFromCloud: () => Promise<void>;
@@ -167,7 +174,8 @@ export const useTodoStore = create<Store>()(
         }
 
         // Refresh daily if date changed
-        if (dailyDate !== today()) {
+        const currentDaily = get().todos.find((todo) => todo.id === dailyId);
+        if (dailyDate !== today() || !currentDaily || currentDaily.archivedAt) {
           set({ dailyId: pickDailyId(get().todos, dailyId), dailyDate: today() });
         }
       },
@@ -176,7 +184,7 @@ export const useTodoStore = create<Store>()(
       setSelected: (id) => set({ selectedId: id }),
       swapDaily: () => {
         const { todos, dailyId } = get();
-        const pool = todos.filter((t) => t.status !== "done" && t.id !== dailyId);
+        const pool = todos.filter((t) => !t.archivedAt && t.status !== "done" && t.id !== dailyId);
         if (!pool.length) return;
         const next = pool[Math.floor(Math.random() * pool.length)];
         set({ dailyId: next.id, dailyDate: today() });
@@ -210,6 +218,30 @@ export const useTodoStore = create<Store>()(
           todos: s.todos.filter((t) => t.id !== id),
           logs: s.logs.map((l) => l.todoId === id ? { ...l, todoId: undefined } : l),
           selectedId: s.selectedId === id ? null : s.selectedId,
+        })),
+
+      archiveTodo: (id) =>
+        set((s) => {
+          const todos = s.todos.map((todo) => todo.id === id ? { ...todo, archivedAt: Date.now() } : todo);
+          const activeDaily = todos.find((todo) => todo.id === s.dailyId && !todo.archivedAt);
+          const goalIds = s.monthlyFocus?.goalIds.filter((goalId) => goalId !== id) ?? [];
+          return {
+            todos,
+            selectedId: s.selectedId === id ? null : s.selectedId,
+            dailyId: activeDaily ? s.dailyId : pickDailyId(todos, s.dailyId),
+            dailyDate: activeDaily ? s.dailyDate : today(),
+            monthlyFocus: s.monthlyFocus ? { ...s.monthlyFocus, goalIds } : null,
+          };
+        }),
+
+      restoreTodo: (id) =>
+        set((s) => ({
+          todos: s.todos.map((todo) => {
+            if (todo.id !== id) return todo;
+            const { archivedAt: _archivedAt, ...activeTodo } = todo;
+            void _archivedAt;
+            return activeTodo;
+          }),
         })),
 
       setStatus: (id, status) => get().editTodo(id, { status }),
@@ -296,6 +328,17 @@ export const useTodoStore = create<Store>()(
 
       setMonthlyFocus: (focus) => set({ monthlyFocus: focus }),
 
+      restoreBackup: (data) => {
+        const restored = parseBackup(data);
+        if (!restored) return false;
+        set({
+          ...restored,
+          selectedId: null,
+          activeTab: "list",
+        });
+        return true;
+      },
+
       syncFromCloud: async () => {
         try {
           const res = await fetch("/api/state");
@@ -316,11 +359,12 @@ export const useTodoStore = create<Store>()(
 
       syncToCloud: async () => {
         const { todos, logs, categories, monthlyFocus, dailyId, dailyDate } = get();
+        const state: TodoStateData = { todos, logs, categories, monthlyFocus, dailyId, dailyDate };
         try {
           await fetch("/api/state", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ todos, logs, categories, monthlyFocus, dailyId, dailyDate }),
+            body: JSON.stringify(state),
           });
         } catch { /* offline — will retry on next change */ }
       },

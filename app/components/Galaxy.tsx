@@ -59,14 +59,15 @@ export default function Galaxy() {
   const setSelected = useTodoStore((s) => s.setSelected);
   const getCatColor = useTodoStore((s) => s.getCatColor);
   const monthlyFocus = useTodoStore((s) => s.monthlyFocus);
-  const positions = useMemo(() => getPositions(todos.length), [todos.length]);
+  const activeTodos = useMemo(() => todos.filter((todo) => !todo.archivedAt), [todos]);
+  const positions = useMemo(() => getPositions(activeTodos.length), [activeTodos.length]);
 
-  if (!todos.length) return null;
+  if (!activeTodos.length) return null;
 
   // Build focus constellation indices
   const focusIndices = monthlyFocus
     ? monthlyFocus.goalIds
-        .map((id) => todos.findIndex((t) => t.id === id))
+        .map((id) => activeTodos.findIndex((t) => t.id === id))
         .filter((i) => i !== -1)
     : [];
   const focusColor = monthlyFocus ? getCatColor(monthlyFocus.themeCat) : "#ffffff";
@@ -76,7 +77,7 @@ export default function Galaxy() {
     <div className="relative w-full h-full">
       <ConstellationOverlay positions={positions} focusIndices={focusIndices} color={focusColor} />
 
-      {todos.map((todo, i) => {
+      {activeTodos.map((todo, i) => {
         const pos = positions[i];
         const color = getCatColor(todo.cat);
         const isDaily = todo.id === dailyId;

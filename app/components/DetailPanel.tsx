@@ -98,6 +98,8 @@ export default function DetailPanel() {
   const setStatus = useTodoStore((s) => s.setStatus);
   const setProgress = useTodoStore((s) => s.setProgress);
   const deleteTodo = useTodoStore((s) => s.deleteTodo);
+  const archiveTodo = useTodoStore((s) => s.archiveTodo);
+  const restoreTodo = useTodoStore((s) => s.restoreTodo);
   const deleteLog = useTodoStore((s) => s.deleteLog);
   const addLog = useTodoStore((s) => s.addLog);
   const getCatColor = useTodoStore((s) => s.getCatColor);
@@ -146,11 +148,25 @@ export default function DetailPanel() {
           <button onClick={() => setSelected(null)} className="text-[16px] mt-1 ml-3 shrink-0" style={{ color: "#4a4a8a" }}>[×]</button>
         </div>
 
-        {/* Edit / Delete */}
-        <div className="flex gap-2 px-5 mt-3">
+        {/* Goal actions */}
+        <div className="flex flex-wrap gap-2 px-5 mt-3">
           <button onClick={() => setShowEdit(true)} className="text-[11px] px-3 py-1 transition-opacity hover:opacity-80" style={{ border: `1px solid ${color}44`, color: `${color}99` }}>✎ 编辑</button>
+          {todo.archivedAt ? (
+            <button onClick={() => restoreTodo(todo.id)} className="text-[11px] px-3 py-1 transition-opacity hover:opacity-80"
+              style={{ border: "1px solid #22d3ee55", color: "#22d3eeaa" }}>↻ 重新启动</button>
+          ) : (
+            <button onClick={() => archiveTodo(todo.id)} className="text-[11px] px-3 py-1 transition-opacity hover:opacity-80"
+              style={{ border: "1px solid #f59e0b44", color: "#f59e0b99" }}>Ⅱ 搁置</button>
+          )}
           <button onClick={() => setShowDelete(true)} className="text-[11px] px-3 py-1 transition-opacity hover:opacity-80" style={{ border: "1px solid #ef444433", color: "#ef4444aa" }}>🗑 删除</button>
         </div>
+
+        {todo.archivedAt && (
+          <div className="mx-5 mt-3 px-3 py-2 text-[10px] leading-relaxed"
+            style={{ border: "1px solid #f59e0b33", color: "#8a704a", background: "#120e08" }}>
+            已于 {new Date(todo.archivedAt).toLocaleDateString("zh-CN")} 搁置 · 不计入当前进度
+          </div>
+        )}
 
         {/* Progress */}
         <div className="px-5 mt-4">

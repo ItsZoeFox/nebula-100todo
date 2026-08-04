@@ -17,7 +17,7 @@ export default function MonthlyFocusBanner() {
 
   const color = monthlyFocus ? getCatColor(monthlyFocus.themeCat) : "#4a4a8a";
   const focusTodos = monthlyFocus
-    ? monthlyFocus.goalIds.map((id) => todos.find((t) => t.id === id)).filter(Boolean) as typeof todos
+    ? monthlyFocus.goalIds.map((id) => todos.find((t) => t.id === id && !t.archivedAt)).filter(Boolean) as typeof todos
     : [];
 
   if (!monthlyFocus) {

@@ -70,7 +70,8 @@ export default function QuickLogModal({ onClose, defaultTodoId }: { onClose: () 
     onClose();
   }
 
-  const filteredTodos = catFilter ? todos.filter((t) => t.cat === catFilter) : todos;
+  const activeTodos = todos.filter((todo) => !todo.archivedAt);
+  const filteredTodos = catFilter ? activeTodos.filter((t) => t.cat === catFilter) : activeTodos;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" style={{ background: "rgba(0,0,10,0.85)" }}

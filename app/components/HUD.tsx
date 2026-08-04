@@ -8,13 +8,14 @@ export default function HUD() {
   const setSelected = useTodoStore((s) => s.setSelected);
   const getCatColor = useTodoStore((s) => s.getCatColor);
 
-  const total = todos.length;
-  const done = todos.filter((t) => t.status === "done").length;
-  const inProgress = todos.filter((t) => t.status === "in_progress").length;
-  const blocked = todos.filter((t) => t.status === "blocked").length;
+  const activeTodos = todos.filter((todo) => !todo.archivedAt);
+  const total = activeTodos.length;
+  const done = activeTodos.filter((t) => t.status === "done").length;
+  const inProgress = activeTodos.filter((t) => t.status === "in_progress").length;
+  const blocked = activeTodos.filter((t) => t.status === "blocked").length;
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 
-  const dailyTodo = todos.find((t) => t.id === dailyId);
+  const dailyTodo = activeTodos.find((t) => t.id === dailyId);
   const dailyColor = dailyTodo ? getCatColor(dailyTodo.cat) : "#8888cc";
 
   return (

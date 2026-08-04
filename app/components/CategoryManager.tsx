@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useTodoStore } from "@/app/store/useTodoStore";
+import DataManager from "./DataManager";
 
 const PRESET_COLORS = [
   "#c084fc","#f87171","#fb923c","#fbbf24","#4ade80",
@@ -41,7 +42,7 @@ export default function CategoryManager({ onClose }: { onClose: () => void }) {
   }
 
   function countTodos(cat: string) {
-    return todos.filter((t) => t.cat === cat).length;
+    return todos.filter((t) => !t.archivedAt && t.cat === cat).length;
   }
 
   return (
@@ -175,6 +176,8 @@ export default function CategoryManager({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         </div>
+
+        <DataManager />
       </div>
 
       {/* Delete confirm */}

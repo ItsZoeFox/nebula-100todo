@@ -16,7 +16,17 @@ export default function ListView({ onAddGoal }: { onAddGoal: () => void }) {
   const [query, setQuery] = useState("");
   const [showCatMgr, setShowCatMgr] = useState(false);
 
-  const filtered = query.trim() ? todos.filter((t) => t.title.includes(query.trim())) : todos;
+  const activeTodos = todos.filter((todo) => !todo.archivedAt);
+  const archivedTodos = todos
+    .filter((todo) => Boolean(todo.archivedAt))
+    .sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
+  const normalizedQuery = query.trim();
+  const filteredActive = normalizedQuery
+    ? activeTodos.filter((todo) => todo.title.includes(normalizedQuery))
+    : activeTodos;
+  const filteredArchived = normalizedQuery
+    ? archivedTodos.filter((todo) => todo.title.includes(normalizedQuery))
+    : archivedTodos;
 
   return (
     <div className="flex flex-col h-full overflow-hidden" style={{ fontFamily: "'Press Start 2P', monospace" }}>
@@ -43,39 +53,47 @@ export default function ListView({ onAddGoal }: { onAddGoal: () => void }) {
 
       {/* List */}
       <div className="flex-1 overflow-y-auto px-4 pb-20 md:pb-4">
-        {query.trim() ? (
+        {normalizedQuery ? (
           <div className="flex flex-col gap-2 mt-2">
-            {filtered.length === 0 && (
+            {filteredActive.length === 0 && filteredArchived.length === 0 && (
               <div className="text-[13px] mt-8 text-center" style={{ color: "#3a3a6a" }}>没有匹配的目标</div>
             )}
-            {filtered.map((t) => (
+            {filteredActive.map((t) => (
               <TodoRow key={t.id} todo={t} selected={t.id === selectedId}
                 color={getCatColor(t.cat)} onClick={() => setSelected(t.id === selectedId ? null : t.id)} />
             ))}
+            {filteredArchived.length > 0 && (
+              <ArchiveSection todos={filteredArchived} selectedId={selectedId} setSelected={setSelected} getCatColor={getCatColor} />
+            )}
           </div>
         ) : (
-          categories.map((cat) => {
-            const catTodos = todos.filter((t) => t.cat === cat.name);
-            if (!catTodos.length) return null;
-            const avgProgress = catTodos.reduce((s, t) => s + t.progress, 0) / catTodos.length;
-            return (
-              <div key={cat.name} className="mb-6">
-                <div className="flex items-center gap-3 mb-2">
-                  <span className="text-[14px]" style={{ color: cat.color }}>{cat.name}</span>
-                  <div className="flex-1 h-[3px]" style={{ background: "#1a1a3a" }}>
-                    <div className="h-full transition-all" style={{ width: `${avgProgress * 100}%`, background: cat.color }} />
+          <>
+            {categories.map((cat) => {
+              const catTodos = activeTodos.filter((t) => t.cat === cat.name);
+              if (!catTodos.length) return null;
+              const avgProgress = catTodos.reduce((s, t) => s + t.progress, 0) / catTodos.length;
+              return (
+                <div key={cat.name} className="mb-6">
+                  <div className="flex items-center gap-3 mb-2">
+                    <span className="text-[14px]" style={{ color: cat.color }}>{cat.name}</span>
+                    <div className="flex-1 h-[3px]" style={{ background: "#1a1a3a" }}>
+                      <div className="h-full transition-all" style={{ width: `${avgProgress * 100}%`, background: cat.color }} />
+                    </div>
+                    <span className="text-[11px]" style={{ color: "#3a3a6a" }}>{Math.round(avgProgress * 100)}%</span>
                   </div>
-                  <span className="text-[11px]" style={{ color: "#3a3a6a" }}>{Math.round(avgProgress * 100)}%</span>
+                  <div className="flex flex-col gap-1">
+                    {catTodos.map((t) => (
+                      <TodoRow key={t.id} todo={t} selected={t.id === selectedId}
+                        color={cat.color} onClick={() => setSelected(t.id === selectedId ? null : t.id)} />
+                    ))}
+                  </div>
                 </div>
-                <div className="flex flex-col gap-1">
-                  {catTodos.map((t) => (
-                    <TodoRow key={t.id} todo={t} selected={t.id === selectedId}
-                      color={cat.color} onClick={() => setSelected(t.id === selectedId ? null : t.id)} />
-                  ))}
-                </div>
-              </div>
-            );
-          })
+              );
+            })}
+            {archivedTodos.length > 0 && (
+              <ArchiveSection todos={archivedTodos} selectedId={selectedId} setSelected={setSelected} getCatColor={getCatColor} />
+            )}
+          </>
         )}
       </div>
 
@@ -84,9 +102,36 @@ export default function ListView({ onAddGoal }: { onAddGoal: () => void }) {
   );
 }
 
-function TodoRow({ todo, selected, color, onClick }: {
+function ArchiveSection({ todos, selectedId, setSelected, getCatColor }: {
+  todos: Array<{ id: number; title: string; cat: string; progress: number; status: string; archivedAt?: number }>;
+  selectedId: number | null;
+  setSelected: (id: number | null) => void;
+  getCatColor: (cat: string) => string;
+}) {
+  const [expanded, setExpanded] = useState(true);
+  return (
+    <div className="mt-8 mb-6 pt-5" style={{ borderTop: "1px solid #2a241a" }}>
+      <button onClick={() => setExpanded((value) => !value)}
+        className="w-full flex items-center justify-between mb-3 text-left">
+        <span className="text-[13px]" style={{ color: "#8a704a" }}>▣ 归档</span>
+        <span className="text-[10px]" style={{ color: "#4a4030" }}>{todos.length} 项 {expanded ? "▴" : "▾"}</span>
+      </button>
+      {expanded && (
+        <div className="flex flex-col gap-1">
+          {todos.map((todo) => (
+            <TodoRow key={todo.id} todo={todo} selected={todo.id === selectedId}
+              color={getCatColor(todo.cat)} archived
+              onClick={() => setSelected(todo.id === selectedId ? null : todo.id)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TodoRow({ todo, selected, color, archived = false, onClick }: {
   todo: { id: number; title: string; progress: number; status: string };
-  selected: boolean; color: string; onClick: () => void;
+  selected: boolean; color: string; archived?: boolean; onClick: () => void;
 }) {
   return (
     <button
@@ -98,10 +143,10 @@ function TodoRow({ todo, selected, color, onClick }: {
         fontFamily: "'Press Start 2P', monospace",
       }}
     >
-      <span className="text-[14px] shrink-0" style={{ color: todo.status === "done" ? color : "#3a3a6a" }}>
-        {STATUS_ICON[todo.status]}
+      <span className="text-[14px] shrink-0" style={{ color: archived ? "#6a5840" : todo.status === "done" ? color : "#3a3a6a" }}>
+        {archived ? "Ⅱ" : STATUS_ICON[todo.status]}
       </span>
-      <span className="text-[12px] leading-relaxed flex-1" style={{ color: selected ? "#e0e0ff" : "#9a9ac8" }}>
+      <span className="text-[12px] leading-relaxed flex-1" style={{ color: selected ? "#e0e0ff" : archived ? "#706858" : "#9a9ac8" }}>
         #{todo.id} {todo.title}
       </span>
       <span className="text-[11px] shrink-0" style={{ color: "#3a3a6a" }}>{Math.round(todo.progress * 100)}%</span>
