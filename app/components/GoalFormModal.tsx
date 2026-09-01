@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useTodoStore } from "@/app/store/useTodoStore";
 import type { TodoRecord } from "@/app/data/todos";
 
@@ -11,6 +11,7 @@ interface Props {
 
 export default function GoalFormModal({ mode, todo, onClose }: Props) {
   const categories = useTodoStore((s) => s.categories);
+  const todos = useTodoStore((s) => s.todos);
   const getCatColor = useTodoStore((s) => s.getCatColor);
   const addTodo = useTodoStore((s) => s.addTodo);
   const editTodo = useTodoStore((s) => s.editTodo);
@@ -18,10 +19,6 @@ export default function GoalFormModal({ mode, todo, onClose }: Props) {
   const [title, setTitle] = useState(todo?.title ?? "");
   const [cat, setCat] = useState(todo?.cat ?? categories[0]?.name ?? "未分类");
   const [progress, setProgress] = useState(Math.round((todo?.progress ?? 0) * 100));
-
-  useEffect(() => {
-    if (todo) { setTitle(todo.title); setCat(todo.cat); setProgress(Math.round(todo.progress * 100)); }
-  }, [todo]);
 
   function handleSave() {
     if (!title.trim()) return;
@@ -31,6 +28,7 @@ export default function GoalFormModal({ mode, todo, onClose }: Props) {
   }
 
   const color = getCatColor(cat);
+  const displayId = todo?.id ?? todos.reduce((maxId, item) => Math.max(maxId, item.id), 0) + 1;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" style={{ background: "rgba(0,0,10,0.85)" }}
@@ -39,6 +37,14 @@ export default function GoalFormModal({ mode, todo, onClose }: Props) {
         <div className="flex items-center justify-between">
           <span className="text-[14px]" style={{ color: "#6a6aaa" }}>{mode === "add" ? "+ 新增目标" : "✎ 编辑目标"}</span>
           <button onClick={onClose} className="text-[14px]" style={{ color: "#4a4a8a" }}>[×]</button>
+        </div>
+
+        <div>
+          <div className="text-[11px] mb-2" style={{ color: "#4a4a8a" }}>目标编号</div>
+          <div className="px-3 py-2 text-[13px]" style={{ background: "#080820", border: "1px solid #1f1f4a", color: `${color}99` }}>
+            #{displayId}
+            {mode === "add" && <span className="ml-3 text-[9px]" style={{ color: "#3a3a6a" }}>按创建顺序自动生成</span>}
+          </div>
         </div>
 
         <div>

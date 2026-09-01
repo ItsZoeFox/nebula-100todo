@@ -137,6 +137,7 @@ export default function Home() {
         <DailyGoalModal
           onClose={() => setShowDailyModal(false)}
           onQuickLog={(id) => openQuickLog(id)}
+          onViewDetails={(id) => setSelected(id)}
         />
       )}
       {showQuickLog && (

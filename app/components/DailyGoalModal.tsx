@@ -4,9 +4,10 @@ import { useTodoStore } from "@/app/store/useTodoStore";
 interface Props {
   onClose: () => void;
   onQuickLog: (todoId: number) => void;
+  onViewDetails: (todoId: number) => void;
 }
 
-export default function DailyGoalModal({ onClose, onQuickLog }: Props) {
+export default function DailyGoalModal({ onClose, onQuickLog, onViewDetails }: Props) {
   const todos = useTodoStore((s) => s.todos);
   const dailyId = useTodoStore((s) => s.dailyId);
   const swapDaily = useTodoStore((s) => s.swapDaily);
@@ -56,6 +57,13 @@ export default function DailyGoalModal({ onClose, onQuickLog }: Props) {
             style={{ background: `${color}22`, border: `1px solid ${color}88`, color, fontFamily: "'Press Start 2P', monospace" }}
           >
             [ + 记录今日进展 ]
+          </button>
+          <button
+            onClick={() => { onClose(); onViewDetails(todo.id); }}
+            className="w-full py-3 text-[12px] transition-opacity hover:opacity-80"
+            style={{ border: `1px solid ${color}55`, color: `${color}bb`, fontFamily: "'Press Start 2P', monospace" }}
+          >
+            [ 查看详情与历史记录 ]
           </button>
           <div className="flex gap-3">
             <button

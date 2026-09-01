@@ -7,7 +7,6 @@ import {
 } from "@/app/data/todos";
 import { parseBackup, TodoStateData } from "@/app/lib/backup";
 
-let _nextTodoId = 1000;
 function genId() { return `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`; }
 function nowStr() {
   return new Date().toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -16,6 +15,35 @@ function statusFromProgress(p: number): Status {
   return p >= 1 ? "done" : p > 0 ? "in_progress" : "not_started";
 }
 const today = () => new Date().toDateString();
+
+function nextTodoId(todos: TodoRecord[]): number {
+  return todos.reduce((maxId, todo) => Math.max(maxId, todo.id), 0) + 1;
+}
+
+function migrateLegacyTodoIds(
+  todos: TodoRecord[],
+  logs: LogEntry[],
+  dailyId: number,
+  monthlyFocus: MonthlyFocus | null,
+) {
+  const legacyTodos = todos.filter((todo) => todo.id >= 1000).sort((a, b) => a.id - b.id);
+  if (!legacyTodos.length) return null;
+
+  let nextId = nextTodoId(todos.filter((todo) => todo.id < 1000));
+  const idMap = new Map<number, number>();
+  legacyTodos.forEach((todo) => idMap.set(todo.id, nextId++));
+  const remap = (id: number) => idMap.get(id) ?? id;
+
+  return {
+    todos: todos.map((todo) => ({ ...todo, id: remap(todo.id) })),
+    logs: logs.map((log) => log.todoId === undefined ? log : { ...log, todoId: remap(log.todoId) }),
+    dailyId: remap(dailyId),
+    monthlyFocus: monthlyFocus
+      ? { ...monthlyFocus, goalIds: monthlyFocus.goalIds.map(remap) }
+      : null,
+    idMap,
+  };
+}
 
 function pickDailyId(todos: TodoRecord[], exclude?: number): number {
   const active = todos.filter((t) => !t.archivedAt);
@@ -127,6 +155,25 @@ export const useTodoStore = create<Store>()(
       activeTab: "galaxy",
 
       initStore: () => {
+        const initialState = get();
+        const legacyMigration = migrateLegacyTodoIds(
+          initialState.todos,
+          initialState.logs,
+          initialState.dailyId,
+          initialState.monthlyFocus,
+        );
+        if (legacyMigration) {
+          set({
+            todos: legacyMigration.todos,
+            logs: legacyMigration.logs,
+            dailyId: legacyMigration.dailyId,
+            monthlyFocus: legacyMigration.monthlyFocus,
+            selectedId: initialState.selectedId === null
+              ? null
+              : legacyMigration.idMap.get(initialState.selectedId) ?? initialState.selectedId,
+          });
+        }
+
         const { todos, categories, dailyDate, dailyId } = get();
 
         // First launch
@@ -191,8 +238,9 @@ export const useTodoStore = create<Store>()(
       },
 
       addTodo: (title, cat, progress) => {
-        const id = _nextTodoId++;
-        set((s) => ({ todos: [...s.todos, { id, title, cat, progress, status: statusFromProgress(progress) }] }));
+        set((s) => ({
+          todos: [...s.todos, { id: nextTodoId(s.todos), title, cat, progress, status: statusFromProgress(progress) }],
+        }));
       },
 
       editTodo: (id, updates) =>
@@ -331,8 +379,20 @@ export const useTodoStore = create<Store>()(
       restoreBackup: (data) => {
         const restored = parseBackup(data);
         if (!restored) return false;
+        const legacyMigration = migrateLegacyTodoIds(
+          restored.todos,
+          restored.logs,
+          restored.dailyId,
+          restored.monthlyFocus,
+        );
         set({
           ...restored,
+          ...(legacyMigration ? {
+            todos: legacyMigration.todos,
+            logs: legacyMigration.logs,
+            dailyId: legacyMigration.dailyId,
+            monthlyFocus: legacyMigration.monthlyFocus,
+          } : {}),
           selectedId: null,
           activeTab: "list",
         });
@@ -345,13 +405,18 @@ export const useTodoStore = create<Store>()(
           if (!res.ok) return;
           const data = await res.json();
           if (!data) return;
+          const todos = data.todos ?? get().todos;
+          const logs = data.logs ?? get().logs;
+          const dailyId = data.dailyId ?? get().dailyId;
+          const monthlyFocus = data.monthlyFocus ?? null;
+          const legacyMigration = migrateLegacyTodoIds(todos, logs, dailyId, monthlyFocus);
           // Cloud is the source of truth — overwrite local state
           set({
-            todos: data.todos ?? get().todos,
-            logs: data.logs ?? get().logs,
+            todos: legacyMigration?.todos ?? todos,
+            logs: legacyMigration?.logs ?? logs,
             categories: data.categories ?? get().categories,
-            monthlyFocus: data.monthlyFocus ?? null,
-            dailyId: data.dailyId ?? get().dailyId,
+            monthlyFocus: legacyMigration?.monthlyFocus ?? monthlyFocus,
+            dailyId: legacyMigration?.dailyId ?? dailyId,
             dailyDate: data.dailyDate ?? get().dailyDate,
           });
         } catch { /* offline — keep local state */ }
