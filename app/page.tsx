@@ -5,7 +5,7 @@ import Galaxy from "@/app/components/Galaxy";
 import HUD from "@/app/components/HUD";
 import DetailPanel from "@/app/components/DetailPanel";
 import Nav from "@/app/components/Nav";
-import ListView from "@/app/components/ListView";
+import ListView, { type ListViewMode } from "@/app/components/ListView";
 import LogsView from "@/app/components/LogsView";
 import QuickLogModal from "@/app/components/QuickLogModal";
 import GoalFormModal from "@/app/components/GoalFormModal";
@@ -25,6 +25,7 @@ export default function Home() {
   const [quickLogTodoId, setQuickLogTodoId] = useState<number | undefined>(undefined);
   const [showAddGoal, setShowAddGoal] = useState(false);
   const [showDailyModal, setShowDailyModal] = useState(false);
+  const [listView, setListView] = useState<ListViewMode>("category");
 
   useEffect(() => {
     // 1. Init from localStorage first (instant)
@@ -115,7 +116,7 @@ export default function Home() {
           )}
           {activeTab === "list" && (
             <div className="w-full h-full" style={{ background: "#03030f" }}>
-              <ListView onAddGoal={() => setShowAddGoal(true)} />
+              <ListView onAddGoal={() => setShowAddGoal(true)} view={listView} onViewChange={setListView} />
             </div>
           )}
           {activeTab === "logs" && (
@@ -126,7 +127,7 @@ export default function Home() {
         </div>
 
         {/* Detail panel */}
-        <DetailPanel />
+        <DetailPanel key={selectedId} />
       </div>
 
       {/* Mobile bottom nav padding */}

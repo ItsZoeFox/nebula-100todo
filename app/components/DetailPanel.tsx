@@ -4,6 +4,7 @@ import { useTodoStore } from "@/app/store/useTodoStore";
 import type { Status, TodoRecord } from "@/app/data/todos";
 import GoalFormModal from "./GoalFormModal";
 import ConfirmDialog from "./ConfirmDialog";
+import LogAttachments, { useLogAttachments } from "./LogAttachments";
 
 const STATUS_LABELS: Record<Status, string> = {
   not_started: "未开始", in_progress: "进行中", blocked: "卡住了", done: "完成 ✓",
@@ -90,6 +91,41 @@ function SubTaskSection({ todo, color }: { todo: TodoRecord; color: string }) {
   );
 }
 
+function InlineLogForm({ todoId, color, onClose }: { todoId: number; color: string; onClose: () => void }) {
+  const addLog = useTodoStore((s) => s.addLog);
+  const [text, setText] = useState("");
+  const attachments = useLogAttachments();
+  const canSave = !attachments.busy && Boolean(text.trim() || attachments.images.length);
+
+  function save() {
+    if (!canSave) return;
+    addLog(text.trim(), attachments.images, todoId);
+    onClose();
+  }
+
+  return (
+    <form onPaste={attachments.onPaste} onSubmit={(event) => { event.preventDefault(); save(); }}
+      className="mb-4 flex flex-col gap-2 p-3" style={{ border: `1px solid ${color}33`, background: "#08082a" }}>
+      <textarea autoFocus value={text} onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            save();
+          }
+        }}
+        placeholder="写下进展、卡点或任何想法..." rows={3}
+        className="w-full p-2 text-[12px] resize-none outline-none leading-relaxed"
+        style={{ background: "#0a0a2a", border: "1px solid #2a2a6a", color: "#c8c8ff" }} />
+      <LogAttachments {...attachments} />
+      <div className="flex gap-2">
+        <button type="submit" disabled={!canSave} className="px-3 py-1 text-[11px] hover:opacity-80 disabled:opacity-30"
+          style={{ background: `${color}22`, border: `1px solid ${color}66`, color }}>保存</button>
+        <button type="button" onClick={onClose} className="px-3 py-1 text-[11px] text-[#9999c7] border border-[#2a2a6a]">取消</button>
+      </div>
+    </form>
+  );
+}
+
 export default function DetailPanel() {
   const selectedId = useTodoStore((s) => s.selectedId);
   const todos = useTodoStore((s) => s.todos);
@@ -101,7 +137,6 @@ export default function DetailPanel() {
   const archiveTodo = useTodoStore((s) => s.archiveTodo);
   const restoreTodo = useTodoStore((s) => s.restoreTodo);
   const deleteLog = useTodoStore((s) => s.deleteLog);
-  const addLog = useTodoStore((s) => s.addLog);
   const getCatColor = useTodoStore((s) => s.getCatColor);
 
   const [sortDesc, setSortDesc] = useState(true);
@@ -110,7 +145,6 @@ export default function DetailPanel() {
   const [expandedImg, setExpandedImg] = useState<string | null>(null);
   const [editingLogId, setEditingLogId] = useState<string | null>(null);
   const [showInlineLog, setShowInlineLog] = useState(false);
-  const [inlineText, setInlineText] = useState("");
 
   const todo: TodoRecord | undefined = todos.find((t) => t.id === selectedId);
   if (!todo) return null;
@@ -124,13 +158,6 @@ export default function DetailPanel() {
   function handleDelete() {
     deleteTodo(todo!.id);
     setShowDelete(false);
-  }
-
-  function handleInlineLogSave() {
-    if (!inlineText.trim()) return;
-    addLog(inlineText.trim(), [], todo!.id);
-    setInlineText("");
-    setShowInlineLog(false);
   }
 
   return (
@@ -206,7 +233,7 @@ export default function DetailPanel() {
             <span className="text-[12px]" style={{ color: "#4a4a8a" }}>记录 ({todoLogs.length})</span>
             <div className="flex items-center gap-3">
               <button
-                onClick={() => { setShowInlineLog((v) => !v); setInlineText(""); }}
+                onClick={() => setShowInlineLog((v) => !v)}
                 className="text-[11px] px-2 py-0.5 transition-opacity hover:opacity-80"
                 style={{ border: `1px solid ${color}55`, color: `${color}cc` }}
               >+ 添加</button>
@@ -218,31 +245,7 @@ export default function DetailPanel() {
 
           {/* Inline add log form */}
           {showInlineLog && (
-            <div className="mb-4 p-3" style={{ border: `1px solid ${color}33`, background: "#08082a" }}>
-              <textarea
-                autoFocus
-                value={inlineText}
-                onChange={(e) => setInlineText(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleInlineLogSave(); }}
-                placeholder="写下进展、卡点或任何想法..."
-                rows={3}
-                className="w-full p-2 text-[12px] resize-none outline-none leading-relaxed mb-2"
-                style={{ background: "#0a0a2a", border: "1px solid #2a2a6a", color: "#c8c8ff", fontFamily: "'Press Start 2P', monospace" }}
-              />
-              <div className="flex gap-2">
-                <button onClick={handleInlineLogSave} disabled={!inlineText.trim()}
-                  className="text-[11px] px-3 py-1 transition-opacity hover:opacity-80 disabled:opacity-30"
-                  style={{ background: `${color}22`, border: `1px solid ${color}66`, color, fontFamily: "'Press Start 2P', monospace" }}>
-                  保存
-                </button>
-                <button onClick={() => { setShowInlineLog(false); setInlineText(""); }}
-                  className="text-[11px] px-3 py-1 transition-opacity hover:opacity-80"
-                  style={{ border: "1px solid #2a2a6a", color: "#4a4a8a" }}>
-                  取消
-                </button>
-                <span className="text-[9px] self-center ml-1" style={{ color: "#2a2a5a" }}>⌘↵ 保存</span>
-              </div>
-            </div>
+            <InlineLogForm todoId={todo.id} color={color} onClose={() => setShowInlineLog(false)} />
           )}
 
           {!sortedLogs.length && !showInlineLog && (
